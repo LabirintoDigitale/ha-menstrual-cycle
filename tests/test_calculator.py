@@ -204,3 +204,32 @@ def test_irregular_cycles_widen_fertile_window():
     cycle = p.upcoming[0]
     assert (cycle.ovulation - cycle.fertile_start).days == 8
     assert (cycle.fertile_end - cycle.ovulation).days == 4
+
+
+def test_single_late_cycle_does_not_change_length():
+    periods = [
+        Period(date(2026, 8, 1)),
+        Period(date(2026, 8, 29)),  # 28 days
+        Period(date(2026, 9, 26)),  # 28 days
+        Period(date(2026, 10, 24)),  # 28 days
+        Period(date(2026, 11, 30)),  # 37 days: late
+    ]
+    p = predict(periods, date(2026, 12, 10))
+    assert p.cycle_length == 28
+    assert p.next_period_start == date(2026, 12, 28)
+
+
+def test_one_logged_cycle_does_not_override_configured_length():
+    periods = [Period(date(2026, 10, 1)), Period(date(2026, 11, 1))]  # 31 days
+    p = predict(periods, date(2026, 11, 10))
+    assert p.cycle_length == 28
+    assert p.cycles_used == 1
+
+
+def test_consistently_longer_cycles_change_length():
+    start = date(2026, 6, 1)
+    starts = [start]
+    for _ in range(3):
+        starts.append(starts[-1] + timedelta(days=31))
+    p = predict([Period(s) for s in starts], starts[-1])
+    assert p.cycle_length == 31
