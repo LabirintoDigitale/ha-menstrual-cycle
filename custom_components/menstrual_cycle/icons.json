@@ -14,6 +14,10 @@
       "next_period": { "default": "mdi:calendar-heart" },
       "days_until_next_period": { "default": "mdi:calendar-clock" },
       "ovulation": { "default": "mdi:egg-outline" },
+      "ovulation_confidence": {
+        "default": "mdi:gauge",
+        "state": { "high": "mdi:gauge-full", "medium": "mdi:gauge", "low": "mdi:gauge-low" }
+      },
       "fertile_window_start": { "default": "mdi:flower-outline" },
       "fertile_window_end": { "default": "mdi:flower-outline" },
       "phase": {

@@ -58,7 +58,17 @@ Sensori con statistiche a lungo termine, utilizzabili nei grafici di Home Assist
 - **Durata fase luteale** (personale) e **Durata fase follicolare**;
 - **Variabilità del ciclo** e **Variabilità dell'ovulazione** (deviazione standard in giorni: più è bassa, più la previsione è affidabile).
 
-Il sensore **Ovulazione** ha gli attributi `confirmed` (ovulazione registrata), `variability_days` e `fertile_window_margin_days`.
+Il sensore **Ovulazione** ha gli attributi `confirmed` (ovulazione registrata), `variability_days`, `fertile_window_margin_days` e `confidence`.
+
+### Ovulazione stimata a posteriori e affidabilità
+
+Con le sole date del ciclo l'ovulazione si può **stimare**, non verificare: anche con cicli regolari cade spesso lontano dal "14° giorno" (Wilcox, BMJ 2000: nei cicli di 28 giorni solo nel 10% dei casi esattamente 14 giorni prima del ciclo). Solo un segnale (test LH, temperatura basale, ecografia) la conferma. Per questo:
+
+- nello storico (attributo `cycles`) ogni ciclo concluso ha `likely_ovulation`: l'ovulazione registrata oppure, se manca, quella **stimata a posteriori** = inizio del ciclo successivo − fase luteale personale. `likely_ovulation_source` dice se è `logged` o `estimated` e `likely_ovulation_margin_days` l'incertezza in giorni (±2 finché non ci sono almeno 3 ovulazioni registrate, poi la variabilità misurata della tua fase luteale, almeno ±1);
+- il sensore **Affidabilità ovulazione** (alta, media, bassa) dice quanto fidarsi della prossima ovulazione prevista:
+  - **alta**: ovulazione registrata in questo ciclo, oppure fase luteale personale imparata da almeno 3 ovulazioni registrate e giorno dell'ovulazione regolare (variabilità ≤ 1,5 giorni);
+  - **media**: cicli regolari (variabilità ≤ 3 giorni) ma fase luteale non ancora misurata;
+  - **bassa**: meno di 3 cicli registrati o cicli irregolari.
 
 Fonti principali:
 
@@ -177,7 +187,7 @@ It includes a **dashboard card** (`custom:menstrual-cycle-card`, listed in the c
 
 The cycle length is the median of the last N logged cycles (6 by default, gaps outside 15–60 days are ignored), so a single late cycle does not move it; with fewer than 3 logged cycles the configured length fills the missing ones. Ovulation is estimated as the next period minus the personal luteal phase; the fertile window spans the 5 days before ovulation to the day after, widened when past cycles are irregular.
 
-You can also log ovulation (buttons *Ovulation (positive test)*, estimated the next day, and *Ovulation peak (test)*, estimated the same day, or the `log_ovulation` action with date and method). Since the luteal phase varies less than the follicular phase within a woman, the logged ovulations are used to learn the personal luteal phase (shrunk towards the configured value while data is scarce); once the current cycle's ovulation is logged, the next period is predicted from it. Sensors expose the personal luteal and follicular phase, cycle and ovulation variability (standard deviation) and the last 12 cycles, with long-term statistics.
+You can also log ovulation (buttons *Ovulation (positive test)*, estimated the next day, and *Ovulation peak (test)*, estimated the same day, or the `log_ovulation` action with date and method). Since the luteal phase varies less than the follicular phase within a woman, the logged ovulations are used to learn the personal luteal phase (shrunk towards the configured value while data is scarce); once the current cycle's ovulation is logged, the next period is predicted from it. Sensors expose the personal luteal and follicular phase, cycle and ovulation variability (standard deviation) and the last 12 cycles, with long-term statistics. Each past cycle without a logged ovulation gets a likely ovulation estimated after the fact (next period minus the personal luteal phase, ±2 days or the measured luteal spread), and the *Ovulation confidence* sensor (high, medium, low) tells how far to trust the predicted ovulation.
 
 An optional **password-protected web page** at `/menstrual_cycle/view` (enable it and set its password in the integration options) shows the gauge and the upcoming dates outside the Home Assistant UI. The password is stored as a salted scrypt hash; 5 wrong passwords lock an IP address for 15 minutes and 30 lock all logins; failures go through Home Assistant's failed-login handling (notification and IP ban if enabled); sessions are random `HttpOnly`, `SameSite=Strict` cookies lasting 12 hours; the page has a strict Content-Security-Policy. Use https to open it from outside your home.
 
