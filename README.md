@@ -23,7 +23,7 @@ Integrazione personalizzata che tiene un **calendario del ciclo mestruale** in H
 
 ## Come calcola le previsioni
 
-- **Durata del ciclo**: media degli ultimi N cicli registrati (6 di default). Gli intervalli fuori da 15–60 giorni vengono ignorati perché probabilmente manca una registrazione. Finché non ci sono almeno due cicli si usa la durata impostata.
+- **Durata del ciclo**: mediana degli ultimi N cicli registrati (6 di default), così un singolo ritardo non la sposta. Finché ci sono meno di 3 cicli registrati, i mancanti vengono completati con la durata impostata. Gli intervalli fuori da 15–60 giorni vengono ignorati perché probabilmente manca una registrazione.
 - **Prossimo ciclo**: inizio dell'ultimo ciclo + durata media. Se l'ovulazione del ciclo in corso è registrata: ovulazione + fase luteale personale, che è più preciso.
 - **Ovulazione**: prossimo ciclo − fase luteale personale.
 - **Finestra fertile**: dai 5 giorni prima dell'ovulazione al giorno dopo, allargata di 1–3 giorni per lato se i cicli passati sono irregolari.
@@ -175,7 +175,7 @@ A custom integration that keeps a **menstrual cycle calendar** in Home Assistant
 
 It includes a **dashboard card** (`custom:menstrual-cycle-card`, listed in the card picker with a preview, no resource to add) showing a gauge of the cycle days with the period, the fertile window, ovulation and today. It also provides a calendar (logged and expected periods, fertile windows, ovulation; periods can be added or deleted from the calendar card), sensors (next period, days until next period, ovulation, fertile window start/end, phase, cycle day, last period, average cycle and period length), binary sensors (*Period*, *Fertile window*), buttons (*Period started today*, *Period ended today*) and the actions `menstrual_cycle.log_period_start`, `log_period_end`, `add_period` and `delete_period`.
 
-The cycle length is the average of the last N logged cycles (6 by default, gaps outside 15–60 days are ignored). Ovulation is estimated as the next period minus the personal luteal phase; the fertile window spans the 5 days before ovulation to the day after, widened when past cycles are irregular.
+The cycle length is the median of the last N logged cycles (6 by default, gaps outside 15–60 days are ignored), so a single late cycle does not move it; with fewer than 3 logged cycles the configured length fills the missing ones. Ovulation is estimated as the next period minus the personal luteal phase; the fertile window spans the 5 days before ovulation to the day after, widened when past cycles are irregular.
 
 You can also log ovulation (buttons *Ovulation (positive test)*, estimated the next day, and *Ovulation peak (test)*, estimated the same day, or the `log_ovulation` action with date and method). Since the luteal phase varies less than the follicular phase within a woman, the logged ovulations are used to learn the personal luteal phase (shrunk towards the configured value while data is scarce); once the current cycle's ovulation is logged, the next period is predicted from it. Sensors expose the personal luteal and follicular phase, cycle and ovulation variability (standard deviation) and the last 12 cycles, with long-term statistics.
 

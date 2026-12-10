@@ -4,6 +4,10 @@ All notable changes to **Menstrual Cycle for Home Assistant** are documented her
 
 ## [Unreleased]
 
+### Fixed
+
+- **A single late cycle no longer changes the cycle length.** The length is now the median of the recent cycles instead of the mean (28, 28, 37 gives 28, not 31), and with fewer than 3 logged cycles the configured length fills the missing ones, so one 31-day cycle no longer replaces the configured 28.
+
 ## [0.5.0] - 2026-10-09
 
 ### Added
