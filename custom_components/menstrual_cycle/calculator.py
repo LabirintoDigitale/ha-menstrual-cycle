@@ -5,8 +5,10 @@ Home Assistant.
 
 How the prediction works:
 
-- The cycle length is the mean of the recent logged cycles. Gaps outside
-  15-60 days are treated as missing data and ignored.
+- The cycle length is the median of the recent logged cycles, so a single
+  late or early cycle does not move it. Until enough cycles are logged, the
+  configured length fills the missing samples. Gaps outside 15-60 days are
+  treated as missing data and ignored.
 - The luteal phase (ovulation -> next period) varies much less within a
   woman than the follicular phase (period -> ovulation), so the ovulation is
   predicted backwards from the next expected period: next period minus the
@@ -33,7 +35,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from enum import StrEnum
-from statistics import mean, stdev
+from statistics import mean, median, stdev
 
 # Gaps between two logged periods outside this range are treated as missing
 # data (e.g. a forgotten entry) and ignored when averaging.
@@ -48,6 +50,9 @@ MAX_LUTEAL_LENGTH = 20
 FERTILE_DAYS_BEFORE_OVULATION = 5
 FERTILE_DAYS_AFTER_OVULATION = 1
 
+# Cycles needed before the cycle length relies on the logged cycles alone;
+# until then the configured length fills the missing samples.
+MIN_CYCLES_FOR_LENGTH = 3
 # Weight of the configured luteal phase, in cycles, against the measured ones.
 LUTEAL_PRIOR_WEIGHT = 2
 # Samples needed before the spread is used to widen the fertile window.
@@ -308,7 +313,7 @@ def predict(
     recent = history[-history_size:]
 
     cycle_lengths = [r.length for r in recent]
-    cycle_length = round(mean(cycle_lengths)) if cycle_lengths else default_cycle_length
+    cycle_length = _cycle_length(cycle_lengths, default_cycle_length)
     cycle_length_sd = _sd(cycle_lengths)
 
     period_lengths = [
@@ -473,6 +478,16 @@ def _confidence(
     if ovulation_sd <= MEDIUM_CONFIDENCE_SD:
         return Confidence.MEDIUM
     return Confidence.LOW
+
+
+def _cycle_length(lengths: list[int], default: int) -> int:
+    """Median of the logged cycle lengths, robust to a single late cycle.
+
+    With fewer than ``MIN_CYCLES_FOR_LENGTH`` cycles, the configured length
+    fills the missing samples: one long cycle alone does not change it.
+    """
+    padding = [default] * max(MIN_CYCLES_FOR_LENGTH - len(lengths), 0)
+    return round(median(lengths + padding))
 
 
 def _sd(values: list[int]) -> float | None:
