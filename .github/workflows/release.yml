@@ -1,0 +1,59 @@
+name: Release
+
+# Publishes release v<manifest.json version> when it reaches main and has no
+# release yet. HACS offers updates from the releases, so to publish a new
+# version it is enough to raise "version" in manifest.json and add its
+# section to CHANGELOG.md, which becomes the release notes.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(jq -r .version custom_components/menstrual_cycle/manifest.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION already released"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create the release
+        if: steps.version.outputs.exists != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Release notes: the CHANGELOG.md section of this version.
+          awk -v v="$VERSION" '
+            /^## \[/ { found = index($0, "## [" v "]") == 1; next }
+            found
+          ' CHANGELOG.md | sed -e '/./,$!d' > notes.md
+          if [ ! -s notes.md ]; then
+            echo "No CHANGELOG.md section for $VERSION: using the last commit message"
+            git log -1 --format=%B \
+              | grep -v -e '^Co-Authored-By:' -e '^Claude-Session:' > notes.md
+          fi
+          printf '\nAfter updating, restart Home Assistant.\n' >> notes.md
+          cat notes.md
+          gh release create "v$VERSION" \
+            --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md --latest
