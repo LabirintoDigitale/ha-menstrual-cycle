@@ -4,6 +4,11 @@ All notable changes to **Menstrual Cycle for Home Assistant** are documented her
 
 ## [Unreleased]
 
+### Added
+
+- **Ovulation estimated after the fact** in the cycle history: each completed cycle's `likely_ovulation`, either the logged one or the next period minus the personal luteal phase, with `likely_ovulation_source` (`logged`/`estimated`) and `likely_ovulation_margin_days`.
+- **Ovulation confidence** sensor (high, medium, low), also as the `confidence` attribute of the ovulation sensor, in the card attributes and on the web page: high with a logged ovulation or a learnt luteal phase and regular ovulation, medium with regular cycles only, low otherwise.
+
 ## [0.5.0] - 2026-10-09
 
 ### Added

@@ -17,7 +17,7 @@ from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .calculator import Phase, Prediction, card_attributes
+from .calculator import Confidence, Phase, Prediction, card_attributes
 from .coordinator import MenstrualCycleConfigEntry, MenstrualCycleCoordinator
 from .entity import MenstrualCycleEntity
 
@@ -39,6 +39,7 @@ def _ovulation_attributes(prediction: Prediction) -> dict[str, Any]:
         if prediction.next_ovulation_confirmed
         else prediction.fertile_margin,
         "luteal_phase_days": prediction.luteal_length,
+        "confidence": prediction.ovulation_confidence.value,
     }
 
 
@@ -55,6 +56,13 @@ def _history_attributes(prediction: Prediction) -> dict[str, Any]:
                 "ovulation": record.ovulation.isoformat() if record.ovulation else None,
                 "follicular_length": record.follicular_length,
                 "luteal_length": record.luteal_length,
+                "likely_ovulation": record.likely_ovulation.isoformat()
+                if record.likely_ovulation
+                else None,
+                "likely_ovulation_source": record.likely_ovulation_source.value
+                if record.likely_ovulation_source
+                else None,
+                "likely_ovulation_margin_days": record.likely_ovulation_margin,
             }
             for record in prediction.history
         ],
@@ -80,6 +88,13 @@ SENSORS: tuple[MenstrualCycleSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATE,
         value_fn=lambda p: p.next_ovulation,
         attributes_fn=_ovulation_attributes,
+    ),
+    MenstrualCycleSensorEntityDescription(
+        key="ovulation_confidence",
+        translation_key="ovulation_confidence",
+        device_class=SensorDeviceClass.ENUM,
+        options=[confidence.value for confidence in Confidence],
+        value_fn=lambda p: p.ovulation_confidence.value,
     ),
     MenstrualCycleSensorEntityDescription(
         key="fertile_window_start",

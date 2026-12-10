@@ -204,3 +204,67 @@ def test_irregular_cycles_widen_fertile_window():
     cycle = p.upcoming[0]
     assert (cycle.ovulation - cycle.fertile_start).days == 8
     assert (cycle.fertile_end - cycle.ovulation).days == 4
+
+
+Confidence = calculator.Confidence
+Source = calculator.OvulationSource
+
+
+def test_likely_ovulation_estimated_after_the_fact():
+    starts = [date(2026, 6, 1) + timedelta(days=30 * i) for i in range(3)]
+    p = predict([Period(s) for s in starts], starts[-1])
+    record = p.history[0]
+    assert record.ovulation is None
+    # Next period (2026-07-01) minus the default 14-day luteal phase, ±2 days.
+    assert record.likely_ovulation == date(2026, 6, 17)
+    assert record.likely_ovulation_source is Source.ESTIMATED
+    assert record.likely_ovulation_margin == 2
+
+
+def test_likely_ovulation_uses_logged_and_personal_luteal_phase():
+    starts, periods, ovulations = _regular_history()
+    # Drop the last logged ovulation: that cycle is estimated with the
+    # personal luteal phase (13 days) learnt from the other three.
+    p = predict(periods, starts[-1], ovulations[:-1])
+    logged, estimated = p.history[0], p.history[-1]
+    assert logged.likely_ovulation == logged.ovulation
+    assert logged.likely_ovulation_source is Source.LOGGED
+    assert logged.likely_ovulation_margin == 0
+    assert p.luteal_length == 13
+    assert estimated.likely_ovulation == starts[-1] - timedelta(days=13)
+    assert estimated.likely_ovulation_source is Source.ESTIMATED
+    # Identical logged luteal phases: the spread is at least one day.
+    assert estimated.likely_ovulation_margin == 1
+
+
+def test_confidence_low_without_history():
+    p = predict([Period(date(2026, 10, 1))], date(2026, 10, 9))
+    assert p.ovulation_confidence is Confidence.LOW
+    assert calculator.card_attributes(p)["ovulation_confidence"] == "low"
+
+
+def test_confidence_medium_with_regular_cycles_only():
+    starts = [date(2026, 6, 1) + timedelta(days=30 * i) for i in range(5)]
+    p = predict([Period(s) for s in starts], starts[-1])
+    assert p.ovulation_confidence is Confidence.MEDIUM
+
+
+def test_confidence_high_with_personal_luteal_phase():
+    starts, periods, ovulations = _regular_history()
+    p = predict(periods, starts[-1], ovulations)
+    assert p.ovulation_confidence is Confidence.HIGH
+
+
+def test_confidence_high_when_ovulation_logged():
+    start = date(2026, 10, 1)
+    p = predict([Period(start)], date(2026, 10, 20), [Ovulation(date(2026, 10, 19))])
+    assert p.ovulation_confidence is Confidence.HIGH
+
+
+def test_confidence_low_with_irregular_cycles():
+    starts = [date(2026, 1, 1)]
+    for length in (24, 36, 25, 37):
+        starts.append(starts[-1] + timedelta(days=length))
+    p = predict([Period(s) for s in starts], starts[-1])
+    assert p.ovulation_sd > 3
+    assert p.ovulation_confidence is Confidence.LOW

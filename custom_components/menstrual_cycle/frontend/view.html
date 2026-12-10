@@ -115,7 +115,8 @@ const T = {
     error: "Errore di connessione, riprova.",
     insecure: "Connessione non cifrata (http): la password viaggia in chiaro. Da fuori casa usa un indirizzo https.",
     next: "Prossimo ciclo", ovulation: "Ovulazione", fertile: "Finestra fertile", length: "Durata media del ciclo",
-    confirmed: "confermata", estimated: "stimata", days: (n) => `${n} giorni`,
+    confirmed: "confermata", estimated: "stimata",
+    confidence: { high: "affidabilità alta", medium: "affidabilità media", low: "affidabilità bassa" }, days: (n) => `${n} giorni`,
     in: (n) => (n === 0 ? "oggi" : n === 1 ? "domani" : n < 0 ? `in ritardo di ${-n} g` : `tra ${n} giorni`),
     upcoming: "Prossimi cicli", period: "Ciclo",
     empty: "Nessun ciclo registrato.",
@@ -127,7 +128,8 @@ const T = {
     error: "Connection error, try again.",
     insecure: "Unencrypted connection (http): the password is sent in clear. Use an https address from outside your home.",
     next: "Next period", ovulation: "Ovulation", fertile: "Fertile window", length: "Average cycle length",
-    confirmed: "confirmed", estimated: "estimated", days: (n) => `${n} days`,
+    confirmed: "confirmed", estimated: "estimated",
+    confidence: { high: "high confidence", medium: "medium confidence", low: "low confidence" }, days: (n) => `${n} days`,
     in: (n) => (n === 0 ? "today" : n === 1 ? "tomorrow" : n < 0 ? `${-n} d late` : `in ${n} days`),
     upcoming: "Upcoming cycles", period: "Period",
     empty: "No period logged.",
@@ -199,7 +201,7 @@ function render(data) {
   d.hidden = false;
   d.replaceChildren(
     row(t().next, `${fmt(data.next_period, { weekday: "short", day: "numeric", month: "short" })} · ${t().in(data.days_until_next_period)}`),
-    row(t().ovulation, `${fmt(data.ovulation)} · ${data.ovulation_confirmed ? t().confirmed : t().estimated}`),
+    row(t().ovulation, `${fmt(data.ovulation)} · ${data.ovulation_confirmed ? t().confirmed : `${t().estimated}, ${t().confidence[data.ovulation_confidence] || ""}`}`),
     row(t().fertile, `${fmt(data.fertile_start)} – ${fmt(data.fertile_end)}`),
     row(t().length, t().days(data.cycle_length)),
   );

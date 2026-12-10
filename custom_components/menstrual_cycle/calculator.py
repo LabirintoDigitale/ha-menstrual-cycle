@@ -18,12 +18,19 @@ How the prediction works:
   the average cycle length.
 - The spread of past ovulation days (or of cycle lengths, without logged
   ovulations) widens the predicted fertile window.
+- In the history, each completed cycle without a logged ovulation gets a
+  likely ovulation estimated after the fact: the next period minus the
+  personal luteal phase, give or take the luteal phase's spread. It is only
+  an estimate: only a sign (LH test, temperature, ultrasound) confirms it.
+- The confidence of the predicted ovulation is high when it is confirmed or
+  when the personal luteal phase is known and the ovulation day is regular,
+  medium with regular cycles but an assumed luteal phase, low otherwise.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from enum import StrEnum
 from statistics import mean, stdev
@@ -46,6 +53,14 @@ LUTEAL_PRIOR_WEIGHT = 2
 # Samples needed before the spread is used to widen the fertile window.
 MIN_SAMPLES_FOR_SPREAD = 3
 MAX_FERTILE_MARGIN = 3
+# Days either side of an ovulation estimated after the fact, until enough
+# ovulations are logged to measure the spread of the luteal phase (within a
+# woman it is usually 1-2 days).
+DEFAULT_LUTEAL_MARGIN = 2
+# Spread of the ovulation day (standard deviation, days) up to which the
+# prediction is high, or medium, confidence.
+HIGH_CONFIDENCE_SD = 1.5
+MEDIUM_CONFIDENCE_SD = 3.0
 # Cycles kept in the history exposed for analysis.
 HISTORY_LENGTH = 12
 
@@ -59,6 +74,21 @@ class Phase(StrEnum):
     OVULATION = "ovulation"
     LUTEAL = "luteal"
     LATE = "late"
+
+
+class Confidence(StrEnum):
+    """How reliable the predicted ovulation is."""
+
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class OvulationSource(StrEnum):
+    """Where the ovulation of a past cycle comes from."""
+
+    LOGGED = "logged"
+    ESTIMATED = "estimated"
 
 
 class OvulationMethod(StrEnum):
@@ -136,6 +166,11 @@ class CycleRecord:
     ovulation: date | None
     follicular_length: int | None
     luteal_length: int | None
+    # Logged ovulation, or else the one estimated after the fact.
+    likely_ovulation: date | None = None
+    likely_ovulation_source: OvulationSource | None = None
+    # Days either side of ``likely_ovulation`` (0 when logged).
+    likely_ovulation_margin: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +196,7 @@ class Prediction:
     next_fertile_end: date
     next_ovulation_confirmed: bool
     history: tuple[CycleRecord, ...]
+    ovulation_confidence: Confidence = Confidence.LOW
 
     @property
     def next_period_start(self) -> date:
@@ -203,6 +239,9 @@ def card_attributes(prediction: Prediction) -> dict[str, object]:
         "ovulation_day": day(cycle.ovulation),
         "fertile_end_day": day(cycle.fertile_end),
         "ovulation_confirmed": cycle.ovulation_confirmed,
+        "ovulation_confidence": (
+            Confidence.HIGH if cycle.ovulation_confirmed else prediction.ovulation_confidence
+        ).value,
         "phase": prediction.phase.value,
         "next_period": prediction.next_period_start.isoformat(),
         "days_until_next_period": prediction.days_until_next_period,
@@ -287,6 +326,7 @@ def predict(
         / (LUTEAL_PRIOR_WEIGHT + len(luteals))
     )
     follicular = [r.follicular_length for r in recent if r.follicular_length is not None]
+    history = _with_likely_ovulation(history, luteal_length, _sd(luteals), len(luteals))
 
     # Without enough logged ovulations, the spread of the cycle lengths is
     # the best proxy for the spread of the ovulation day.
@@ -347,6 +387,9 @@ def predict(
         next_fertile_end=window.fertile_end,
         next_ovulation_confirmed=window.ovulation_confirmed,
         history=tuple(history[-HISTORY_LENGTH:]),
+        ovulation_confidence=_confidence(
+            window.ovulation_confirmed, len(luteals), ovulation_sd
+        ),
     )
 
 
@@ -372,6 +415,64 @@ def _history(past: list[Period], ovulations: list[date]) -> list[CycleRecord]:
             )
         )
     return records
+
+
+def _with_likely_ovulation(
+    history: list[CycleRecord],
+    luteal_length: int,
+    luteal_sd: float | None,
+    luteal_samples: int,
+) -> list[CycleRecord]:
+    """Add the logged ovulation, or one estimated after the fact, to each cycle.
+
+    Without a logged ovulation, it most likely fell one personal luteal phase
+    before the next period.
+    """
+    margin = (
+        max(round(luteal_sd), 1)
+        if luteal_samples >= MIN_SAMPLES_FOR_SPREAD and luteal_sd is not None
+        else DEFAULT_LUTEAL_MARGIN
+    )
+    records = []
+    for record in history:
+        if record.ovulation is not None:
+            record = replace(
+                record,
+                likely_ovulation=record.ovulation,
+                likely_ovulation_source=OvulationSource.LOGGED,
+                likely_ovulation_margin=0,
+            )
+        else:
+            days = min(max(record.length - luteal_length, 1), record.length - 1)
+            record = replace(
+                record,
+                likely_ovulation=record.start + timedelta(days=days),
+                likely_ovulation_source=OvulationSource.ESTIMATED,
+                likely_ovulation_margin=margin,
+            )
+        records.append(record)
+    return records
+
+
+def _confidence(
+    confirmed: bool, luteal_samples: int, ovulation_sd: float | None
+) -> Confidence:
+    """How reliable the predicted ovulation is.
+
+    The calendar alone places the ovulation correctly in few cycles, even
+    regular ones: high confidence needs a logged ovulation, or a personal
+    luteal phase learnt from at least 3 logged ovulations and a regular
+    ovulation day.
+    """
+    if confirmed:
+        return Confidence.HIGH
+    if ovulation_sd is None:
+        return Confidence.LOW
+    if luteal_samples >= MIN_SAMPLES_FOR_SPREAD and ovulation_sd <= HIGH_CONFIDENCE_SD:
+        return Confidence.HIGH
+    if ovulation_sd <= MEDIUM_CONFIDENCE_SD:
+        return Confidence.MEDIUM
+    return Confidence.LOW
 
 
 def _sd(values: list[int]) -> float | None:

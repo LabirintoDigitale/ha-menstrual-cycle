@@ -241,6 +241,7 @@ class CycleDataView(HomeAssistantView):
             days_until_next_period=prediction.days_until_next_period,
             ovulation=prediction.next_ovulation.isoformat(),
             ovulation_confirmed=prediction.next_ovulation_confirmed,
+            ovulation_confidence=prediction.ovulation_confidence.value,
             fertile_start=prediction.next_fertile_start.isoformat(),
             fertile_end=prediction.next_fertile_end.isoformat(),
             cycle_length=prediction.cycle_length,

@@ -72,6 +72,10 @@
       "next_period": { "name": "Next period" },
       "days_until_next_period": { "name": "Days until next period" },
       "ovulation": { "name": "Ovulation" },
+      "ovulation_confidence": {
+        "name": "Ovulation confidence",
+        "state": { "high": "High", "medium": "Medium", "low": "Low" }
+      },
       "fertile_window_start": { "name": "Fertile window start" },
       "fertile_window_end": { "name": "Fertile window end" },
       "phase": {

@@ -72,6 +72,10 @@
       "next_period": { "name": "Prossimo ciclo" },
       "days_until_next_period": { "name": "Giorni al prossimo ciclo" },
       "ovulation": { "name": "Ovulazione" },
+      "ovulation_confidence": {
+        "name": "Affidabilità ovulazione",
+        "state": { "high": "Alta", "medium": "Media", "low": "Bassa" }
+      },
       "fertile_window_start": { "name": "Inizio finestra fertile" },
       "fertile_window_end": { "name": "Fine finestra fertile" },
       "phase": {
